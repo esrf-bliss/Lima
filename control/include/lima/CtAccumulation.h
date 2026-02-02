@@ -227,6 +227,7 @@ namespace lima
     };
       
     Parameters 				m_pars;
+    Parameters 				m_acquisition_pars;
     long				m_buffers_size;
     // Circular buffer of output data (used by getFrame)
     _SortedDataQueue			m_datas;
@@ -251,6 +252,7 @@ namespace lima
 
     // --- Methodes for acquisition
     void clear();
+    void latchAcqParams();
     void prepare();
     bool _newFrameReady(Data&);
     void _newBaseFrameReady(Data&);

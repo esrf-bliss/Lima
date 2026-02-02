@@ -548,7 +548,10 @@ void CtControl::prepareAcq()
 
   DEB_TRACE() << "Clear Accumulation buffers";
   m_ct_accumulation->clear();
-  
+
+  DEB_TRACE() << "Latch Accumulation parameters";
+  m_ct_accumulation->latchAcqParams();
+
   DEB_TRACE() << "Setup Acquisition Buffers";
   m_ct_buffer->setup(this);
   m_ct_buffer->getNumber(m_nb_buffers);
