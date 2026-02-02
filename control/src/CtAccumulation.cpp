@@ -1180,7 +1180,7 @@ void CtAccumulation::prepare()
       int frame_size = m_frame_dim[i].getMemSize();
       AutoMutexUnlock u(aLock);
       helper.setParameters(params[i]);
-      if((nb_buffers > 0) && (frame_size >> 0))
+      if((nb_buffers > 0) && (frame_size > 0))
         helper.prepareBuffers(nb_buffers, frame_size);
       else
         helper.releaseBuffers();
