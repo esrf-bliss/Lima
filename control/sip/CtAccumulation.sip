@@ -71,6 +71,7 @@ public:
 
   void setParameters(const Parameters &pars);
   void getParameters(Parameters& pars /Out/) const;
+  void getAcqParameters(Parameters& pars /Out/) const;
   
   void setActive(bool activeFlag);
   void getActive(bool &activeFlag /Out/);

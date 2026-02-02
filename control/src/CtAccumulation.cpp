@@ -546,6 +546,14 @@ void CtAccumulation::getParameters(Parameters& pars) const
   pars = m_pars;
 }
 
+void CtAccumulation::getAcqParameters(Parameters& pars) const
+{
+  DEB_MEMBER_FUNCT();
+
+  AutoMutex aLock(m_cond.mutex());
+  pars = m_acquisition_pars;
+}
+
 void CtAccumulation::setActive(bool activeFlag)
 {
   DEB_MEMBER_FUNCT();

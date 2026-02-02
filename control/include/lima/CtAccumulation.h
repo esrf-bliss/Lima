@@ -93,6 +93,7 @@ namespace lima
 
     void setParameters(const Parameters &pars);
     void getParameters(Parameters& pars) const;
+    void getAcqParameters(Parameters& pars) const;
     
     void setActive(bool activeFlag);
     void getActive(bool &activeFlag);
