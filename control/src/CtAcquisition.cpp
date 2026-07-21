@@ -317,7 +317,12 @@ void CtAcquisition::_apply()
   double lat_time = max(m_inpars.latencyTime, m_valid_ranges.min_lat_time);
   if (m_changes.latencyTime) m_hw_sync->setLatTime(lat_time);
   
-  if(m_changes.acqMode || m_changes.acqNbFrames)
+  bool accFlag = (m_changes.acqMode ||
+		  ((m_inpars.acqMode == Accumulation) &&
+		   (m_changes.accTimeMode || m_changes.accMaxExpoTime ||
+		    m_changes.acqExpoTime)));
+
+  if(accFlag || m_changes.acqNbFrames)
     {
       if(m_inpars.acqMode == Accumulation)
 	{
@@ -349,7 +354,7 @@ void CtAcquisition::_apply()
 	  if (acqExpoTimeFlag) m_hw_sync->setExpTime(m_inpars.acqExpoTime);
 	  break;
 	case Accumulation:
-	  if (acqExpoTimeFlag || m_changes.accMaxExpoTime) {
+	  if (acqExpoTimeFlag || accFlag) {
 	    _updateAccPars();
 	    m_hw_sync->setExpTime(m_acc_exptime);
 	  }
@@ -756,7 +761,8 @@ void CtAcquisition::Parameters::reset()
   latencyTime= 0.;
   triggerMode= IntTrig;
 
-  DEB_TRACE() << DEB_VAR7(acqMode,acqNbFrames,acqExpoTime, accMaxExpoTime,concatNbFrames, latencyTime,triggerMode);
+  DEB_TRACE() << DEB_VAR8(acqMode,accTimeMode,acqNbFrames,acqExpoTime,
+			  accMaxExpoTime,concatNbFrames,latencyTime,triggerMode);
 }
 
 // ------------------
@@ -775,15 +781,15 @@ void CtAcquisition::ChangedPars::set(bool val)
   DEB_PARAM() << DEB_VAR1(val);
 
   acqExpoTime= val;
+  accTimeMode= val;
   acqNbFrames= val;
   latencyTime= val;
   triggerMode= val;
   accMaxExpoTime= val;
   acqMode = val;
   autoExpoMode = val;
-  DEB_TRACE() << DEB_VAR6(acqExpoTime,acqNbFrames,
-			  latencyTime,triggerMode,
-			  accMaxExpoTime,autoExpoMode);
+  DEB_TRACE() << DEB_VAR7(acqExpoTime,accTimeMode,acqNbFrames,latencyTime,
+			  triggerMode,accMaxExpoTime,autoExpoMode);
 }
 
 void CtAcquisition::ChangedPars::check(Parameters p1, 
@@ -793,6 +799,7 @@ void CtAcquisition::ChangedPars::check(Parameters p1,
   DEB_PARAM() << DEB_VAR2(p1,p2);
 
   acqExpoTime= (p1.acqExpoTime != p2.acqExpoTime);
+  accTimeMode= (p1.accTimeMode != p2.accTimeMode);
   acqNbFrames= (p1.acqNbFrames != p2.acqNbFrames);
   latencyTime= (p1.latencyTime != p2.latencyTime);
   triggerMode= (p1.triggerMode != p2.triggerMode);
@@ -800,6 +807,6 @@ void CtAcquisition::ChangedPars::check(Parameters p1,
   acqMode = (p1.acqMode != p2.acqMode);
   autoExpoMode = (p1.autoExpoMode != p2.autoExpoMode);
 
-  DEB_TRACE() << DEB_VAR6(acqExpoTime,acqNbFrames,latencyTime,
+  DEB_TRACE() << DEB_VAR7(acqExpoTime,accTimeMode,acqNbFrames,latencyTime,
 			  triggerMode,accMaxExpoTime,acqMode);
 }

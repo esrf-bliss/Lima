@@ -133,6 +133,7 @@ namespace lima
       void check(Parameters p1, Parameters p2);
 
       bool	acqExpoTime;
+      bool	accTimeMode;
       bool	acqNbFrames;
       bool	latencyTime;
       bool	triggerMode;
@@ -210,6 +211,7 @@ namespace lima
   {
     os << "<"
        << "acqMode=" << params.acqMode << ", "
+       << "accTimeMode=" << params.accTimeMode << ", "
        << "acqNbFrames=" << params.acqNbFrames << ", "
        << "acqExpoTime=" << params.acqExpoTime << ", "
        << "accMaxExpoTime=" << params.accMaxExpoTime << ", "
