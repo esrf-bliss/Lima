@@ -62,6 +62,7 @@ namespace lima
       int		acqNbFrames;
       double		acqExpoTime;
       double		accMaxExpoTime;
+      bool		accRealWithFixedExpoNLatency;
       int		concatNbFrames;
       double		latencyTime;
       TrigMode 		triggerMode;
@@ -98,9 +99,10 @@ namespace lima
     void setAutoExposureMode(AutoExposureMode mode);
     void getAutoExposureMode(AutoExposureMode& mode) const;
 
-
     void setAccMaxExpoTime(double max_time);
     void getAccMaxExpoTime(double& max_time) const;
+    void setAccRealWithFixedExpoNLatency(bool  active);
+    void getAccRealWithFixedExpoNLatency(bool& active) const;
 
     void getAccNbFrames(int& nframes) const;
     void getAccExpoTime(double& acc_time) const;
@@ -138,6 +140,7 @@ namespace lima
       bool	latencyTime;
       bool	triggerMode;
       bool	accMaxExpoTime;
+      bool	accRealWithFixedExpoNLatency;
       bool	acqMode;
       bool      autoExpoMode;
     };
@@ -215,6 +218,7 @@ namespace lima
        << "acqNbFrames=" << params.acqNbFrames << ", "
        << "acqExpoTime=" << params.acqExpoTime << ", "
        << "accMaxExpoTime=" << params.accMaxExpoTime << ", "
+       << "accRealWithFixedExpoNLatency=" << params.accRealWithFixedExpoNLatency << ", "
        << "concatNbFrames=" << params.concatNbFrames << ", "
        << "latencyTime=" << params.latencyTime << ", "
        << "triggerMode=" << params.triggerMode << ", "

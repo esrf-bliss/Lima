@@ -43,6 +43,7 @@ using namespace lima;
 		int	         		acqNbFrames;
 		double	         		acqExpoTime;
 		double	         		accMaxExpoTime;
+		bool	         		accRealWithFixedExpoNLatency;
 		int	         		concatNbFrames;
 		double	         		latencyTime;
 		TrigMode         		triggerMode;
@@ -87,6 +88,8 @@ using namespace lima;
 
 	void setAccMaxExpoTime(double max_time);
 	void getAccMaxExpoTime(double& acc_time /Out/) const;
+	void setAccRealWithFixedExpoNLatency(bool  active);
+	void getAccRealWithFixedExpoNLatency(bool& active /Out/) const;
 
 	void getAccNbFrames(int& nframes /Out/) const;
 	void getAccExpoTime(double& acc_time /Out/) const;
