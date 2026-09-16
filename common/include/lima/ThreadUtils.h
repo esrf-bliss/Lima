@@ -193,7 +193,7 @@ pid_t GetThreadID();
 class LIMACORE_API Thread
 {
  public:
-	Thread();
+	Thread(const char *name = NULL);
 	virtual ~Thread();
 
 	virtual void start();
@@ -231,6 +231,7 @@ class LIMACORE_API Thread
 
 	static void *staticThreadFunction(void *data);
 
+	const char *m_name;
 	bool m_started;
 	bool m_finished;
 	bool m_exception_handled;
