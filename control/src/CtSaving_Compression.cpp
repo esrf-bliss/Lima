@@ -418,9 +418,32 @@ void encode_openjph(Data& data, double /*compression_ratio*/,
 #ifdef WITH_KAKADU_JP2K
 
 #include <cmath>
+#include <random>
 
 using namespace kdu_core;
 using namespace kdu_supp;
+
+namespace {
+  // Number of wavelet decomposition levels used by the Kakadu encoder below
+  // (must match the "Clevels" value passed to the codestream).
+  constexpr int KduDecompositionLevels = 5;
+
+  // Randomizing the image origin on the JPEG2000 canvas shifts the
+  // code-block/precinct grid relative to the pixel content on every frame,
+  // without altering the decoded pixel values. This decorrelates the
+  // (lossy) compression artifacts between successive frames instead of
+  // always biasing the same pixels. A shift range of 2^levels covers a
+  // full period of the coarsest sub-band grid.
+  constexpr int KduOriginJitterRange = 1 << KduDecompositionLevels;
+
+  void random_kdu_origin(int& y_origin, int& x_origin)
+  {
+    thread_local std::mt19937 rng{std::random_device{}()};
+    std::uniform_int_distribution<int> dist(0, KduOriginJitterRange - 1);
+    y_origin = dist(rng);
+    x_origin = dist(rng);
+  }
+}
 
 class KduMemTarget : public kdu_compressed_target
 {
@@ -555,6 +578,13 @@ void encode_kakadu(Data& data, double compression_ratio,
   siz.set(Sdims, 0, 1, width);
   siz.set(Sprecision, 0, 0, prec);
   siz.set(Ssigned, 0, 0, sgnd ? 1 : 0);
+
+  int y_origin, x_origin;
+  random_kdu_origin(y_origin, x_origin);
+  siz.set(Sorigin, 0, 0, y_origin);
+  siz.set(Sorigin, 0, 1, x_origin);
+  DEB_TRACE() << "Randomizing JP2K image origin: " << DEB_VAR2(y_origin, x_origin);
+
   siz.parse_string("Scap=P15");
   siz.finalize_all();
   
@@ -564,8 +594,11 @@ void encode_kakadu(Data& data, double compression_ratio,
     codestream.create(&siz, &target);
     kdu_params* siz = codestream.access_siz();
 
+    char clevels[32];
+    snprintf(clevels, sizeof(clevels), "Clevels=%d", KduDecompositionLevels);
+
     siz->parse_string("Creversible=no");
-    siz->parse_string("Clevels=5");
+    siz->parse_string(clevels);
     siz->parse_string("Clayers=1");
     double quantize_step = std::max(std::pow(2, -(prec +5)), std::pow(2, -18));
     char qstep[64];
