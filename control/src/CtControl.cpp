@@ -1307,12 +1307,21 @@ void CtControl::newImageSaved(Data &data)
     if (extra_frames > 0)
       frames_per_callback = extra_frames;
   }
+  // In Manual mode the client chooses which frames to save, possibly
+  // skipping some of them: there is no contiguous sequence to follow.
+  // Frames are written one at a time, report the last one written.
+  bool manual_saving = ((savingManagedMode == CtSaving::Software) &&
+			(m_ct_saving->getAcqSavingMode() == CtSaving::Manual));
+
   AutoMutex aLock(m_cond.mutex());
   ImageStatus &imgStatus = m_status.ImageCounters;
 
-  imgStatus.LastImageSaved = _increment_image_cnt(data,imgStatus.LastImageSaved,
-						  m_images_saved,
-						  frames_per_callback);
+  if (manual_saving)
+    imgStatus.LastImageSaved = data.frameNumber;
+  else
+    imgStatus.LastImageSaved = _increment_image_cnt(data,imgStatus.LastImageSaved,
+						    m_images_saved,
+						    frames_per_callback);
   if(savingManagedMode == CtSaving::Hardware)
     {
       imgStatus.LastImageAcquired = imgStatus.LastImageSaved;

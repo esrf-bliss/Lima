@@ -71,6 +71,9 @@ def test_h5_manual_with_skipped_frames(lima_helper: LimaHelper, tmp_path, close_
 
     for frame_nb in written:
         saving.writeFrame(frame_nb)
+        # LastImageSaved follows the frames written, even across gaps
+        status = ct_control.getStatus()
+        assert status.ImageCounters.LastImageSaved == frame_nb
 
     if close_with == "stopAcq":
         ct_control.stopAcq()
