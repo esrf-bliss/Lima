@@ -42,6 +42,7 @@ struct SaveContainerHdf5::_File
 		m_format_written(false),
 		m_in_append(false),
 		m_dataset_extended(false),
+		m_dataset_created(false),
 		m_entry_index(0),
 		m_nb_frames(0),
 		m_frame_cnt(0)
@@ -50,6 +51,7 @@ struct SaveContainerHdf5::_File
 	bool m_format_written;
 	bool m_in_append;
 	bool m_dataset_extended;
+	bool m_dataset_created;
 	int m_entry_index;
 	string m_entry_name;
 	string m_data_name;
@@ -552,6 +554,28 @@ void SaveContainerHdf5::_close(void* f) {
 	DEB_MEMBER_FUNCT();
 
 	AutoPtr<_File> file = (_File*)f;
+
+	// In Manual mode the client may write fewer frames than framesPerFile
+	// (skipped frames): shrink the datasets to the frames actually written
+	// so that readers do not get unwritten trailing frames
+	if (file->m_dataset_created && (file->m_frame_cnt < file->m_nb_frames)) {
+		DEB_TRACE() << "Shrink datasets: "
+			    << DEB_VAR2(file->m_frame_cnt, file->m_nb_frames);
+		try {
+			hsize_t data_dims[RANK_THREE];
+			file->m_image_dataspace = DataSpace(file->m_image_dataset.getSpace());
+			file->m_image_dataspace.getSimpleExtentDims(data_dims);
+			data_dims[0] = file->m_frame_cnt;
+			file->m_image_dataset.extend(data_dims);
+
+			hsize_t timestamps_dims[] = {hsize_t(file->m_frame_cnt)};
+			file->m_timestamps_dataset.extend(timestamps_dims);
+		} catch (H5::Exception &error) {
+			DEB_ERROR() << "Could not shrink datasets: "
+				    << error.getDetailMsg();
+		}
+	}
+
 	if (!file->m_in_append || m_is_multiset) {
 		// Finally create in the instrument group a link to the instrument detector data
 		file->m_instrument_detector_plot.link(H5L_TYPE_SOFT, file->m_path_to_data , "data");
@@ -715,13 +739,19 @@ long SaveContainerHdf5::_writeFile(void* f,Data &aData,
 			write_h5_attribute(file->m_image_dataset, "interpretation", image);
 			file->m_format_written = true;
 
-			//Image timestamps
+			//Image timestamps, chunked so that it can be shrunk on close
 			hsize_t timestamps_dims[] = {hsize_t(file->m_nb_frames)};
-			
-			file->m_timestamps_dataspace = DataSpace(RANK_ONE, timestamps_dims);
+			hsize_t timestamps_max_dims[] = {H5S_UNLIMITED};
+			DSetCreatPropList timestamps_plist;
+			timestamps_plist.setChunk(RANK_ONE, timestamps_dims);
+
+			file->m_timestamps_dataspace = DataSpace(RANK_ONE, timestamps_dims,
+								 timestamps_max_dims);
 			file->m_timestamps_dataset = DataSet(file->m_instrument_detector.createDataSet("time_of_frame",
 												       PredType::NATIVE_DOUBLE,
-												       file->m_timestamps_dataspace));
+												       file->m_timestamps_dataspace,
+												       timestamps_plist));
+			file->m_dataset_created = true;
 
 		} else if (file->m_in_append && !m_is_multiset && !file->m_dataset_extended) {
 			hsize_t allocated_dims[3];
