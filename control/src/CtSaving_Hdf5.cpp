@@ -295,6 +295,7 @@ void SaveContainerHdf5::_prepare(CtControl& control) {
 	// Keep track of number of frames per file for offset calculation
 	m_frames_per_file = saving_pars.framesPerFile;
 	m_every_n_frames = saving_pars.everyNFrames;
+	m_saving_mode = saving_pars.savingMode;
 	AutoMutex lock(m_lock);
 	m_file_cnt = 0;
 }
@@ -743,8 +744,11 @@ long SaveContainerHdf5::_writeFile(void* f,Data &aData,
 		}
 		// write the image data, use the local frame number
 		hsize_t image_nb = file->m_frame_cnt++;
+		// In Manual mode frames are stored in the order they are written and
+		// the client may skip frames: frameNumber is not related to image_nb
 		hsize_t expected_nb = aData.frameNumber % m_frames_per_file;
-		if (m_every_n_frames == 1 && expected_nb != image_nb)
+		if ((m_saving_mode != CtSaving::Manual) &&
+		    (m_every_n_frames == 1) && (expected_nb != image_nb))
 			DEB_ERROR() << "Image index mismatch: "
 				    << DEB_VAR5(aData.frameNumber, m_file_cnt,
 						m_frames_per_file, image_nb, expected_nb);

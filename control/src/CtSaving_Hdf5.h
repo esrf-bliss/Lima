@@ -120,6 +120,7 @@ private:
 	CtSaving::Jp2kCompressionCodec m_jp2k_codec;
 	int m_frames_per_file;
         int m_every_n_frames;     
+	CtSaving::SavingMode m_saving_mode;
 	int m_file_cnt;
 };
 
