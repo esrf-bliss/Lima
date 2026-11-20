@@ -3233,7 +3233,10 @@ bool CtSaving::SaveContainer::finished() const
 
 	AutoMutex lock(m_lock);
 	DEB_TRACE() << DEB_VAR2(m_written_frames, m_frames_to_write);
-	bool finished = _isReady() && _allFramesWritten();
+	// In Manual mode the client chooses which frames to write: it may write
+	// fewer frames than acquired, so only wait for the pending writes
+	bool manual = (m_stream.getParameters(Acq).savingMode == Manual);
+	bool finished = _isReady() && (manual || _allFramesWritten());
 	DEB_RETURN() << DEB_VAR1(finished);
 	return finished;
 }
