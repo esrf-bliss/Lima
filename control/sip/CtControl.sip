@@ -68,7 +68,8 @@ using namespace lima;
       };
 
       ImageStatusCallback();
-      virtual ~ImageStatusCallback();
+      // unregisters the callback: waits for its thread, which may call Python
+      virtual ~ImageStatusCallback() /ReleaseGIL/;
 
       void setRatePolicy(CtControl::ImageStatusCallback::RatePolicy policy);
       void getRatePolicy(CtControl::ImageStatusCallback::RatePolicy& policy);
@@ -116,14 +117,17 @@ using namespace lima;
     };
 
     CtControl(HwInterface *hw /KeepReference/);
-    ~CtControl();
+    // The methods which wait for the image status callback threads or the
+    // processing threads release the GIL: these threads may call Python
+    // (callbacks, tasks), and would block until the wait times out, or forever
+    ~CtControl() /ReleaseGIL/;
 
     std::string getVersion();
 
-    void prepareAcq();
+    void prepareAcq() /ReleaseGIL/;
     void startAcq();
     void stopAcq();
-    void abortAcq();
+    void abortAcq() /ReleaseGIL/;
 
     void stopAcqAsync(AcqStatus acq_status, ErrorCode error_code, Data &data);
     // deprecated: use stopAcqAsync instead
@@ -161,11 +165,11 @@ using namespace lima;
     void ReadBaseImage(Data& data /Out/,long frameNumber = -1,
 					long readBlockLen = 1);
 
-    void reset();
+    void reset() /ReleaseGIL/;
     void resetStatus(bool only_acq_status);
 
     void registerImageStatusCallback(ImageStatusCallback& cb);
-    void unregisterImageStatusCallback(ImageStatusCallback& cb);
+    void unregisterImageStatusCallback(ImageStatusCallback& cb) /ReleaseGIL/;
 
     void setReconstructionTask(LinkTask*);
 
