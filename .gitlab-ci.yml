@@ -55,7 +55,8 @@ deploy-devel:
     - build-linux
     - build-win
   script:
-    - cp -Rf dist/* /conda-devel/
+    # copy package files only: dist/<subdir>/repodata.json would overwrite the channel index
+    - for d in linux-64 win-64; do for f in dist/$d/*.conda dist/$d/*.tar.bz2; do if [ -e "$f" ]; then cp -f "$f" /conda-devel/$d/; fi; done; done
     - flock /conda-devel/.reindex.lock -c "conda index --channeldata /conda-devel/"
   tags:
     - conda
@@ -75,7 +76,8 @@ deploy-stable:
     - build-linux
     - build-win
   script:
-    - cp -Rf dist/* /conda/
+    # copy package files only: dist/<subdir>/repodata.json would overwrite the channel index
+    - for d in linux-64 win-64; do for f in dist/$d/*.conda dist/$d/*.tar.bz2; do if [ -e "$f" ]; then cp -f "$f" /conda/$d/; fi; done; done
     - flock /conda/.reindex.lock -c "conda index --channeldata /conda/"
   tags:
     - conda
