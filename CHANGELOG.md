@@ -1,5 +1,76 @@
 LIMA CHANGELOG
 
+Version v1.11.3 released on December 3rd 2026
+----------------------------------------------
+
+Bug Fixes
+
+  * python: CtControl methods waiting for threads that call Python (prepareAcq(), ...)
+    now release the GIL; a Python ImageStatusCallback could deadlock prepareAcq() (#266)
+  * saving: Manual mode fixes (#262)
+    - CtSaving closes the last file when frames are skipped by writeImage()
+    - HDF5: datasets of partially filled files are shrunk on close, image index
+      check skipped in Manual mode
+    - CtControl reports the last frame written as LastImageSaved
+
+Camera Updates
+
+  * sip6 and high-level PyTango API: Princeton v1.11.0, Hamamatsu v1.11.0,
+    PerkinElmer v1.12.0, PhotonicScience v1.11.0, Pco v1.11.0
+  * Tango server import fix: Andor v1.11.3, Pilatus v1.12.2
+
+Build
+
+  * Built against processlib 1.11.4
+  * Windows build (vs2022) fails on conda errors; deploy copies only package files
+
+
+Version v1.11.2 released on November 25th 2026
+----------------------------------------------
+
+Bug Fixes
+
+  * python: bind DetStatus as IntFlag so that bitwise tests on status.det work
+
+
+Version v1.11.1 released on September 25th 2026
+----------------------------------------------
+
+New features
+
+  * saving: add HTJ2K compression with OpenJPH (default) or Kakadu
+
+
+Version v1.11.0 released on February 18th 2026
+----------------------------------------------
+
+New features
+
+  * python: move to SIP version 6
+  * python: support only python 3.12 and 3.13
+  * memory management improvements
+
+Bug Fixes
+
+  * MmapFileBufferAllocMgr fails in previously working configurations, has been fixed
+
+
+Version v1.10.4 released on April 24th 2025
+----------------------------------------------
+
+Bug Fixes
+
+  * ROI when soft/hard binning mismatch, has been fixed
+  * frame dimensions of the data returned by ReadImage, has been fixed
+  * hard/soft binning with MEAN improved
+  * CMake 4.0 support
+
+Testing
+
+  * unit tests with pytest, improved HDF5 saving, accumulation and image
+    operation test scripts
+
+
 Version v1.10.3 released on March 19th 2025
 ----------------------------------------------
 
