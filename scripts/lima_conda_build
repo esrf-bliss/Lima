@@ -5,7 +5,6 @@ conda_env=""
 cameras=""
 native_arch=0
 only_plugin=0
-profile="release"
 src_dir=""
 conda_profile_sh=""
 
@@ -145,12 +144,7 @@ if [ ${native_arch} -ne 0 ]; then
     export CXXFLAGS
 fi
 
-if [ ${profile} = "release" ]; then
-    build_type="RelWithDebInfo"
-else
-    echo "Error: profile ${profile} not supported"
-    exit 1
-fi
+build_type="RelWithDebInfo"
 
 CPUS=$(lscpu | grep '^CPU(s):' | awk '{print $2}')
 function parallel_cmake
@@ -175,7 +169,7 @@ case ${cmd} in
 build)
     if [ ${only_plugin} -eq 0 ]; then
 	((vcd ${processlib_dir} && parallel_cmake conda/build.sh) \
-	    && (vcd . && parallel_cmake conda/${profile}/build.sh) \
+	    && (vcd . && parallel_cmake conda/build.sh) \
 	    && (vcd ${tango_dir} && pip install .)) || exit
     fi
     for d in ${camera_dirs}; do
