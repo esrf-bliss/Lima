@@ -125,8 +125,8 @@ using namespace lima;
     std::string getVersion();
 
     void prepareAcq() /ReleaseGIL/;
-    void startAcq();
-    void stopAcq();
+    void startAcq() /ReleaseGIL/;
+    void stopAcq() /ReleaseGIL/;
     void abortAcq() /ReleaseGIL/;
 
     void stopAcqAsync(AcqStatus acq_status, ErrorCode error_code, Data &data);
