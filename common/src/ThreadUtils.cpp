@@ -237,9 +237,9 @@ Thread::ExceptionCleanUp::~ExceptionCleanUp()
 	m_thread.m_exception_handled = true;
 }
 
-Thread::Thread()
+Thread::Thread(const char *name)
 	: m_started(false), m_finished(false),
-	  m_exception_handled(false), m_tid(0)
+	  m_exception_handled(false), m_tid(0), m_name(name)
 {
 	int ret = pthread_attr_init(&m_thread_attr);
 	check_error(ret, "Error initializing thread attr");
@@ -274,6 +274,14 @@ void Thread::start()
 	int ret = pthread_create(&m_thread, &m_thread_attr,
 				 staticThreadFunction, this);
 	check_error(ret, "Error creating thread");
+
+#if defined(__linux__)
+    if (m_name)
+	{
+    	ret = pthread_setname_np(m_thread, m_name);
+		check_error(ret, "Error setname");
+	}
+#endif //defined(__linux__)
 
 	m_started = true;
 }
@@ -311,6 +319,11 @@ bool Thread::hasFinished()
 pid_t Thread::getThreadID()
 {
 	return m_tid;
+}
+
+const char *Thread::getName()
+{
+	return m_name;
 }
 
 void *Thread::staticThreadFunction(void *data)
