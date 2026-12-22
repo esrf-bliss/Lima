@@ -330,7 +330,9 @@ void CtAcquisition::_apply()
 		   (m_changes.accTimeMode || m_changes.accMaxExpoTime ||
 		    m_changes.acqExpoTime ||
 		    ((m_inpars.accTimeMode == Real) &&
-		     m_changes.accRealWithFixedExpoNLatency))));
+		     (m_changes.accRealWithFixedExpoNLatency ||
+		      (m_inpars.accRealWithFixedExpoNLatency &&
+		       m_changes.latencyTime))))));
 
   if(accFlag || m_changes.acqNbFrames)
     {
@@ -691,11 +693,9 @@ void CtAcquisition::_updateAccPars() const
 	}
       else if (m_inpars.accRealWithFixedExpoNLatency)
 	{
-	  if (m_inpars.latencyTime < m_valid_ranges.min_lat_time)
-	    THROW_CTL_ERROR(Error) << "Latency time too short for detector";
-	  double latTime = m_inpars.latencyTime;
-	  m_acc_nframes = int(round(m_inpars.acqExpoTime / (m_inpars.accMaxExpoTime +
-							    latTime)));
+	  double latTime = max(m_inpars.latencyTime, m_valid_ranges.min_lat_time);
+	  double period = m_inpars.accMaxExpoTime + latTime;
+	  m_acc_nframes = max(1, int(round(m_inpars.acqExpoTime / period)));
 	  m_acc_dead_time = (m_acc_nframes - 1) * latTime;
 	  m_acc_exptime = m_inpars.accMaxExpoTime;
 	}
