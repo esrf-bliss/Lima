@@ -321,6 +321,11 @@ pid_t Thread::getThreadID()
 	return m_tid;
 }
 
+const char *Thread::getName()
+{
+	return m_name;
+}
+
 void *Thread::staticThreadFunction(void *data)
 {
 	using namespace std;

@@ -203,6 +203,7 @@ class LIMACORE_API Thread
 	bool hasFinished();
 
 	pid_t getThreadID();
+	const char *getName();
 
 	// Non-copiable
 	Thread(const Thread& rhs) = delete;
