@@ -667,6 +667,10 @@ inline constexpr size_t file_name_offset()
 	DEB_VAR5(v1, v2, v3, v4, v5) << ", " << #v6 << "=" << v6
 #define DEB_VAR7(v1, v2, v3, v4, v5, v6, v7)	\
 	DEB_VAR6(v1, v2, v3, v4, v5, v6) << ", " << #v7 << "=" << v7
+#define DEB_VAR8(v1, v2, v3, v4, v5, v6, v7, v8)	\
+	DEB_VAR7(v1, v2, v3, v4, v5, v6, v7) << ", " << #v8 << "=" << v8
+#define DEB_VAR9(v1, v2, v3, v4, v5, v6, v7, v8, v9)	\
+	DEB_VAR8(v1, v2, v3, v4, v5, v6, v7, v8) << ", " << #v9 << "=" << v9
 
 
 /*------------------------------------------------------------------

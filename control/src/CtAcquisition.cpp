@@ -84,6 +84,8 @@ public:
     acq_setting.set("acqNbFrames",pars.acqNbFrames);
     acq_setting.set("acqExpoTime",pars.acqExpoTime);
     acq_setting.set("accMaxExpoTime",pars.accMaxExpoTime);
+    acq_setting.set("accRealWithFixedExpoNLatency",
+		    pars.accRealWithFixedExpoNLatency);
     acq_setting.set("concatNbFrames",pars.concatNbFrames);
     acq_setting.set("latencyTime",pars.latencyTime);
     acq_setting.set("triggerMode",convert_2_string(pars.triggerMode));
@@ -105,6 +107,8 @@ public:
     acq_setting.get("acqNbFrames",pars.acqNbFrames);
     acq_setting.get("acqExpoTime",pars.acqExpoTime);
     acq_setting.get("accMaxExpoTime",pars.accMaxExpoTime);
+    acq_setting.get("accRealWithFixedExpoNLatency",
+		    pars.accRealWithFixedExpoNLatency);
     acq_setting.get("concatNbFrames",pars.concatNbFrames);
     acq_setting.get("latencyTime",pars.latencyTime);
 
@@ -166,6 +170,7 @@ void CtAcquisition::setPars(const Parameters &pars)
   setAcqNbFrames(pars.acqNbFrames);
   setAcqExpoTime(pars.acqExpoTime);
   setAccMaxExpoTime(pars.accMaxExpoTime);
+  setAccRealWithFixedExpoNLatency(pars.accRealWithFixedExpoNLatency);
   setConcatNbFrames(pars.concatNbFrames);
   setLatencyTime(pars.latencyTime);
   setTriggerMode(pars.triggerMode);
@@ -254,6 +259,9 @@ void CtAcquisition::apply(CtControl::ApplyPolicy policy, CtControl *control)
     if (pars.acqMode == Accumulation) {
       saving->addToInternalCommonHeader("acq_acc_max_expotime",pars.accMaxExpoTime);
       saving->addToInternalCommonHeader("acq_acc_time_mode",pars.accTimeMode);
+      if (pars.accTimeMode == Real)
+	saving->addToInternalCommonHeader("acq_acc_real_with_fixed_expo_n_latency",
+					  pars.accRealWithFixedExpoNLatency);
     } else if (pars.acqMode == Concatenation) {
       saving->addToInternalCommonHeader("acq_concat_nb_frames",pars.concatNbFrames);
     }
@@ -317,7 +325,16 @@ void CtAcquisition::_apply()
   double lat_time = max(m_inpars.latencyTime, m_valid_ranges.min_lat_time);
   if (m_changes.latencyTime) m_hw_sync->setLatTime(lat_time);
   
-  if(m_changes.acqMode || m_changes.acqNbFrames)
+  bool accFlag = (m_changes.acqMode ||
+		  ((m_inpars.acqMode == Accumulation) &&
+		   (m_changes.accTimeMode || m_changes.accMaxExpoTime ||
+		    m_changes.acqExpoTime ||
+		    ((m_inpars.accTimeMode == Real) &&
+		     (m_changes.accRealWithFixedExpoNLatency ||
+		      (m_inpars.accRealWithFixedExpoNLatency &&
+		       m_changes.latencyTime))))));
+
+  if(accFlag || m_changes.acqNbFrames)
     {
       if(m_inpars.acqMode == Accumulation)
 	{
@@ -349,7 +366,7 @@ void CtAcquisition::_apply()
 	  if (acqExpoTimeFlag) m_hw_sync->setExpTime(m_inpars.acqExpoTime);
 	  break;
 	case Accumulation:
-	  if (acqExpoTimeFlag || m_changes.accMaxExpoTime) {
+	  if (acqExpoTimeFlag || accFlag) {
 	    _updateAccPars();
 	    m_hw_sync->setExpTime(m_acc_exptime);
 	  }
@@ -626,6 +643,23 @@ void CtAcquisition::getAccMaxExpoTime(double& acc_time) const
   DEB_RETURN() << DEB_VAR1(acc_time);
 }
 
+void CtAcquisition::setAccRealWithFixedExpoNLatency(bool active)
+{
+  DEB_MEMBER_FUNCT();
+  DEB_PARAM() << DEB_VAR1(active);
+
+  m_inpars.accRealWithFixedExpoNLatency= active;
+}
+
+void CtAcquisition::getAccRealWithFixedExpoNLatency(bool& active) const
+{
+  DEB_MEMBER_FUNCT();
+
+  active= m_inpars.accRealWithFixedExpoNLatency;
+
+  DEB_RETURN() << DEB_VAR1(active);
+}
+
 void CtAcquisition::getAccExpoTime(double& acc_time) const
 {
   DEB_MEMBER_FUNCT();
@@ -657,7 +691,15 @@ void CtAcquisition::_updateAccPars() const
 	    }
 	  m_acc_dead_time = (m_acc_nframes - 1) * m_valid_ranges.min_lat_time;
 	}
-      else			// Real
+      else if (m_inpars.accRealWithFixedExpoNLatency)
+	{
+	  double latTime = max(m_inpars.latencyTime, m_valid_ranges.min_lat_time);
+	  double period = m_inpars.accMaxExpoTime + latTime;
+	  m_acc_nframes = max(1, int(round(m_inpars.acqExpoTime / period)));
+	  m_acc_dead_time = (m_acc_nframes - 1) * latTime;
+	  m_acc_exptime = m_inpars.accMaxExpoTime;
+	}
+      else			// Real with min_lat_time (backward compatible)
 	{
 	  m_acc_nframes = int(m_inpars.acqExpoTime / (m_inpars.accMaxExpoTime +
 						      m_valid_ranges.min_lat_time)) + 1;
@@ -752,11 +794,14 @@ void CtAcquisition::Parameters::reset()
   acqNbFrames= 1;
   acqExpoTime= 1.;
   accMaxExpoTime= 1.;
+  accRealWithFixedExpoNLatency= false;
   concatNbFrames= 0;
   latencyTime= 0.;
   triggerMode= IntTrig;
 
-  DEB_TRACE() << DEB_VAR7(acqMode,acqNbFrames,acqExpoTime, accMaxExpoTime,concatNbFrames, latencyTime,triggerMode);
+  DEB_TRACE() << DEB_VAR9(acqMode,accTimeMode,acqNbFrames,acqExpoTime,
+			  accMaxExpoTime,accRealWithFixedExpoNLatency,
+			  concatNbFrames,latencyTime,triggerMode);
 }
 
 // ------------------
@@ -775,15 +820,17 @@ void CtAcquisition::ChangedPars::set(bool val)
   DEB_PARAM() << DEB_VAR1(val);
 
   acqExpoTime= val;
+  accTimeMode= val;
   acqNbFrames= val;
   latencyTime= val;
   triggerMode= val;
   accMaxExpoTime= val;
+  accRealWithFixedExpoNLatency= val;
   acqMode = val;
   autoExpoMode = val;
-  DEB_TRACE() << DEB_VAR6(acqExpoTime,acqNbFrames,
-			  latencyTime,triggerMode,
-			  accMaxExpoTime,autoExpoMode);
+  DEB_TRACE() << DEB_VAR8(acqExpoTime,accTimeMode,acqNbFrames,latencyTime,
+			  triggerMode,accMaxExpoTime,
+			  accRealWithFixedExpoNLatency,autoExpoMode);
 }
 
 void CtAcquisition::ChangedPars::check(Parameters p1, 
@@ -793,13 +840,17 @@ void CtAcquisition::ChangedPars::check(Parameters p1,
   DEB_PARAM() << DEB_VAR2(p1,p2);
 
   acqExpoTime= (p1.acqExpoTime != p2.acqExpoTime);
+  accTimeMode= (p1.accTimeMode != p2.accTimeMode);
   acqNbFrames= (p1.acqNbFrames != p2.acqNbFrames);
   latencyTime= (p1.latencyTime != p2.latencyTime);
   triggerMode= (p1.triggerMode != p2.triggerMode);
   accMaxExpoTime= (p1.accMaxExpoTime != p2.accMaxExpoTime);
+  accRealWithFixedExpoNLatency= (p1.accRealWithFixedExpoNLatency !=
+				 p2.accRealWithFixedExpoNLatency);
   acqMode = (p1.acqMode != p2.acqMode);
   autoExpoMode = (p1.autoExpoMode != p2.autoExpoMode);
 
-  DEB_TRACE() << DEB_VAR6(acqExpoTime,acqNbFrames,latencyTime,
-			  triggerMode,accMaxExpoTime,acqMode);
+  DEB_TRACE() << DEB_VAR8(acqExpoTime,accTimeMode,acqNbFrames,latencyTime,
+			  triggerMode,accMaxExpoTime,
+			  accRealWithFixedExpoNLatency,acqMode);
 }
