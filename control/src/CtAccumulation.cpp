@@ -254,7 +254,7 @@ public:
     long long pixelThresholdValue;
     {
       AutoMutex aLock(m_cnt.m_cond.mutex());
-      pixelThresholdValue = m_cnt.m_pars.pixelThresholdValue;
+      pixelThresholdValue = m_cnt.m_acquisition_pars.pixelThresholdValue;
     }
 
     CtAccumulation::_CounterResult result(aData.frameNumber);
@@ -546,6 +546,14 @@ void CtAccumulation::getParameters(Parameters& pars) const
   pars = m_pars;
 }
 
+void CtAccumulation::getAcqParameters(Parameters& pars) const
+{
+  DEB_MEMBER_FUNCT();
+
+  AutoMutex aLock(m_cond.mutex());
+  pars = m_acquisition_pars;
+}
+
 void CtAccumulation::setActive(bool activeFlag)
 {
   DEB_MEMBER_FUNCT();
@@ -569,6 +577,7 @@ void CtAccumulation::setPixelThresholdValue(long long pixelThresholdValue)
 
   AutoMutex aLock(m_cond.mutex());
   m_pars.pixelThresholdValue = pixelThresholdValue;
+  m_acquisition_pars.pixelThresholdValue = pixelThresholdValue;
 }
 
 void CtAccumulation::getPixelThresholdValue(long long &pixelThresholdValue) const
@@ -619,9 +628,9 @@ void CtAccumulation::getMaxNbBuffers(int &max_nb_buffers)
   int max_buffers_depth;
   {
     AutoMutex aLock(m_cond.mutex());
-    do_sat = m_pars.active;
+    do_sat = m_acquisition_pars.active;
     acc_image_dim = m_frame_dim[AccImg];
-    if(m_pars.operation == ACC_MEAN)
+    if(m_acquisition_pars.operation == ACC_MEAN)
       tmp_buffers_depth = (m_frame_dim[TmpImg].getDepth() *
                            ACC_MAX_PARALLEL_PROC);
     max_buffers_depth = max_hw_nb_buffers * m_hw_img_depth;
@@ -755,6 +764,7 @@ void CtAccumulation::setThresholdBefore(const long long& threshold)
 
   AutoMutex aLock(m_cond.mutex());
   m_pars.thresholdB4Acc = threshold;
+  m_acquisition_pars.thresholdB4Acc = threshold;
 }
 
 void CtAccumulation::getOffsetBefore(long long& offset) const
@@ -770,6 +780,7 @@ void CtAccumulation::setOffsetBefore(const long long& offset)
 
   AutoMutex aLock(m_cond.mutex());
   m_pars.offsetB4Acc = offset;
+  m_acquisition_pars.offsetB4Acc = offset;
 }
 
 /** @brief read the saturated image of accumulated image which id is frameNumber
@@ -1030,14 +1041,16 @@ inline void CtAccumulation::_calcImgFrameDims()
       << "SRC=" << convert_2_string(hw_image_dim.getImageType())
       << " DST=" << convert_2_string(acc_image_dim.getImageType());
 
-  DEB_TRACE() << DEB_VAR1(acc_image_dim);
+  DEB_TRACE() << DEB_VAR2(hw_image_dim, acc_image_dim);
 
   AutoMutex aLock(m_cond.mutex());
 
   m_hw_img_depth = hw_image_depth;
 
-  bool do_sat = m_pars.active;
-  bool do_mean = (m_pars.operation == ACC_MEAN);
+  bool do_sat = m_acquisition_pars.active;
+  bool do_mean = (m_acquisition_pars.operation == ACC_MEAN);
+
+  DEB_TRACE() << DEB_VAR3(do_acc, do_sat, do_mean);
 
   FrameDim empty;
   if(do_acc) {
@@ -1088,8 +1101,8 @@ void CtAccumulation::_calcBufferHelperParams(
   BufferHelper::Parameters& acc_params = params[AccImg];
   double& mem_percent = acc_params.reqMemSizePercent;
 
-  bool do_sat = m_pars.active;
-  bool do_mean = (m_pars.operation == ACC_MEAN);
+  bool do_sat = m_acquisition_pars.active;
+  bool do_mean = (m_acquisition_pars.operation == ACC_MEAN);
 
   if(do_mean) {
     BufferHelper::Parameters& tmp_params = params[TmpImg];
@@ -1129,6 +1142,16 @@ inline BufferBase *CtAccumulation::_getDataBuffer(ImgType type, int size)
   return new _DataBuffer(p);
 }
 
+/** @brief latch current parameters for next acquisition
+ */
+void CtAccumulation::latchAcqParams()
+{
+  DEB_MEMBER_FUNCT();
+
+  AutoMutex aLock(m_cond.mutex());
+  m_acquisition_pars = m_pars;
+}
+
 /** @brief prepare all stuff for a new acquisition
  */
 void CtAccumulation::prepare()
@@ -1160,7 +1183,7 @@ void CtAccumulation::prepare()
   m_saturated_images.setMaxSize(m_buffers_size);
 
   // Check preconditions (if needed)
-  switch (m_pars.operation) {
+  switch (m_acquisition_pars.operation) {
   case ACC_SUM:
     break;
 
@@ -1180,7 +1203,7 @@ void CtAccumulation::prepare()
       int frame_size = m_frame_dim[i].getMemSize();
       AutoMutexUnlock u(aLock);
       helper.setParameters(params[i]);
-      if((nb_buffers > 0) && (frame_size >> 0))
+      if((nb_buffers > 0) && (frame_size > 0))
         helper.prepareBuffers(nb_buffers, frame_size);
       else
         helper.releaseBuffers();
@@ -1288,9 +1311,9 @@ void CtAccumulation::_newBaseFrameReady(Data &aData)
 void CtAccumulation::_processBaseFrame(_ProcAccInfo &info, Data &aData,
                                        AutoMutex &aLock)
 {
-  bool do_sat = m_pars.active;
+  bool do_sat = m_acquisition_pars.active;
   int nb_acc_frame = m_acc_nb_frames;
-  Operation op = m_pars.operation;
+  Operation op = m_acquisition_pars.operation;
   Data& acc_data = info.data[AccImg];
   Data& sat_data = info.data[SatImg];
   Data& tmp_data = info.data[TmpImg];
@@ -1448,12 +1471,12 @@ void CtAccumulation::_accFrame(Data& src, Data& dst) const
   DEB_MEMBER_FUNCT();
   DEB_PARAM() << DEB_VAR2(src, dst);
 
-  long long threshold_value = m_pars.thresholdB4Acc;
-  long long offset_value = m_pars.offsetB4Acc;
+  long long threshold_value = m_acquisition_pars.thresholdB4Acc;
+  long long offset_value = m_acquisition_pars.offsetB4Acc;
 
-  DEB_TRACE() << DEB_VAR3(m_pars.filter, threshold_value, offset_value);
+  DEB_TRACE() << DEB_VAR3(m_acquisition_pars.filter, threshold_value, offset_value);
 
-  switch (m_pars.filter)
+  switch (m_acquisition_pars.filter)
   {
   case Filter::FILTER_NONE:
     acc_frame(src, dst); break;
